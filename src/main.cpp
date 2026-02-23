@@ -16,6 +16,10 @@ ParseResult parse(std::string input) {
   if (input == "exit") {
     exit(0);
   }
+  if (input == "echo") {
+    std::cout << "echo" << std::endl;
+    return {true, nullptr};
+  }
   return {false, new std::string(input + ": command not found")};
 }
 
