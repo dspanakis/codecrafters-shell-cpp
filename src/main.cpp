@@ -63,7 +63,7 @@ ParseResult executeTypeCommand(const std::string& args) {
   if (command.type == CommandType::Unknown) {
     return ParseResult::fail(args + ": command not found");
   }
-  std::cout << args << " is a " << (command.type == CommandType::Echo ? "builtin" : "unknown") << std::endl;
+  std::cout << args << " is a " << (command.type == CommandType::Echo ? "shell builtin" : "unknown") << std::endl;
   return ParseResult::ok();
 }
 
