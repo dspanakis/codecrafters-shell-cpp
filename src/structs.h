@@ -9,7 +9,8 @@ enum class CommandType {
   Unknown,
   Type,
   Pwd,
-  Executable
+  Executable,
+  Cd
 };
 
 struct Result {

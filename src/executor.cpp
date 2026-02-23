@@ -75,6 +75,18 @@ Result executeExecutableCommand(const ParsedCommand& command) {
   return Result::ok("");
 }
 
+Result executeCdCommand(const std::string& args) {
+  if (args.empty()) {
+    return Result::fail("cd: missing argument");
+  }
+
+  if (chdir(args.c_str()) != 0) {
+    return Result::fail("cd: " + args + ": No such file or directory");
+  }
+
+  return Result::ok("");
+}
+
 Result executeCommand(const ParsedCommand& command) {
   switch (command.type) {
   case CommandType::Exit:
@@ -86,6 +98,8 @@ Result executeCommand(const ParsedCommand& command) {
     return executeTypeCommand(command.args);
   case CommandType::Pwd:
     return executePwdCommand();
+  case CommandType::Cd:
+    return executeCdCommand(command.args);
   case CommandType::Executable:
     return executeExecutableCommand(command);
   case CommandType::Unknown: {

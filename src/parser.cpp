@@ -25,5 +25,9 @@ ParsedCommand parseCommand(const std::string& input) {
     return {CommandType::Pwd, commandName, commandArgs};
   }
 
+  if (commandName == "cd") {
+    return {CommandType::Cd, commandName, commandArgs};
+  }
+
   return {CommandType::Unknown, commandName, commandArgs};
 }
