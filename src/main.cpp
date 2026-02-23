@@ -79,7 +79,7 @@ ParseResult executeTypeCommand(const string& args) {
 
   const string* executablePath = findExecutableCommand(command.name);
   if (executablePath) {
-    cout << args << " is an executable command" << endl;
+    cout << args << " is " << *executablePath << endl;
     delete executablePath;
     return ParseResult::ok();
   }
