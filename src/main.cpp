@@ -1,18 +1,36 @@
 #include <iostream>
 #include <string>
 
+std::string read() {
+  std::string input;
+  std::getline(std::cin, input);
+  return input;
+}
+
+struct ParseResult {
+  bool success;
+  std::string error;
+};
+
+ParseResult parse(std::string input) {
+  return {false, input + ": command not found"};
+}
+
 int main() {
   // Flush after every std::cout / std:cerr
   std::cout << std::unitbuf;
   std::cerr << std::unitbuf;
 
-  std::cout << "$ ";
-  
-  std::string input;
-  std::cin >> input;
+  while (true) {
 
-  std::cout << input << ":" << " command not found" << std::endl;
+    std::cout << "$ ";
+    std::string input = read();
 
-  
-  
+    ParseResult result = parse(input);
+    if (!result.success) {
+      std::cout << result.error << std::endl;
+    }
+  }
+
+
 }
