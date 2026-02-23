@@ -2,7 +2,8 @@ enum class CommandType {
   Exit,
   Echo,
   Unknown,
-  Type
+  Type,
+  Executable
 };
 
 struct Result {

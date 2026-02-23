@@ -4,6 +4,7 @@
 #include <vector>
 #include <sstream>
 #include <unistd.h>
+#include <sys/wait.h>
 #include "structs.h"
 
 using std::cout;
@@ -66,6 +67,11 @@ ParsedCommand parseCommand(const string& input) {
     return {CommandType::Type, commandName, commandArgs};
   }
 
+  const auto executablePath = findExecutableCommand(commandName);
+  if (executablePath.success) {
+    return {CommandType::Executable, commandName, commandArgs};
+  }
+
   return {CommandType::Unknown, commandName, commandArgs};
 }
 
@@ -85,6 +91,27 @@ Result executeTypeCommand(const string& args) {
   return Result::fail(command.name + ": not found");
 }
 
+Result executeExecutableCommand(const ParsedCommand& command) {
+  const string executablePath = findExecutableCommand(command.name).message;
+  if (executablePath.empty()) {
+    return Result::fail(command.name + ": not found");
+  }
+
+  pid_t pid = fork();
+  if (pid == -1) {
+    return Result::fail("Failed to fork process");
+  } else if (pid == 0) {
+    // Child process
+    execl(executablePath.c_str(), command.name.c_str(), command.args.c_str(), nullptr);
+    std::exit(1); // If exec fails, exit child process
+  } else {
+    // Parent process
+    int status;
+    waitpid(pid, &status, 0);
+    return Result::ok("");
+  }
+}
+
 Result executeCommand(const ParsedCommand& command) {
   switch (command.type) {
   case CommandType::Exit:
@@ -94,6 +121,8 @@ Result executeCommand(const ParsedCommand& command) {
     return Result::ok("");
   case CommandType::Type:
     return executeTypeCommand(command.args);
+  case CommandType::Executable:
+    return executeExecutableCommand(command);
   case CommandType::Unknown:
     return Result::fail(command.name + ": command not found");
   }
