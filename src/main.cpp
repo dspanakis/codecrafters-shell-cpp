@@ -33,16 +33,16 @@ bool isBuiltinCommand(const string& command) {
   return command == "exit" || command == "echo" || command == "type";
 }
 
-string* findExecutableCommand(const string& command) {
+Result findExecutableCommand(const string& command) {
   const string pathEnv = std::getenv("PATH");
   const auto paths = split(pathEnv, ':');
   for (const auto& path : paths) {
     const string fullPath = path + "/" + command;
     if (access(fullPath.c_str(), X_OK) == 0) {
-      return new string(fullPath);
+      return Result::ok(fullPath);
     }
   }
-  return nullptr;
+  return Result::fail(command + ": not found");
 }
 
 ParsedCommand parseCommand(const string& input) {
@@ -69,37 +69,36 @@ ParsedCommand parseCommand(const string& input) {
   return {CommandType::Unknown, commandName, commandArgs};
 }
 
-ParseResult executeTypeCommand(const string& args) {
+Result executeTypeCommand(const string& args) {
   ParsedCommand command = parseCommand(args);
 
   if (command.type != CommandType::Unknown) {
     cout << args << " is a shell builtin" << endl;
-    return ParseResult::ok();
+    return Result::ok("");
   }
 
-  const string* executablePath = findExecutableCommand(command.name);
-  if (executablePath) {
-    cout << args << " is " << *executablePath << endl;
-    delete executablePath;
-    return ParseResult::ok();
+  const Result executablePath = findExecutableCommand(command.name);
+  if (executablePath.success) {
+    cout << args << " is " << executablePath.message << endl;
+    return Result::ok("");
   }
-  return ParseResult::fail(command.name + ": not found");
+  return Result::fail(command.name + ": not found");
 }
 
-ParseResult executeCommand(const ParsedCommand& command) {
+Result executeCommand(const ParsedCommand& command) {
   switch (command.type) {
   case CommandType::Exit:
     std::exit(0);
   case CommandType::Echo:
     cout << command.args << endl;
-    return ParseResult::ok();
+    return Result::ok("");
   case CommandType::Type:
     return executeTypeCommand(command.args);
   case CommandType::Unknown:
-    return ParseResult::fail(command.name + ": command not found");
+    return Result::fail(command.name + ": command not found");
   }
 
-  return ParseResult::ok();
+  return Result::ok("");
 }
 
 int main() {
@@ -113,9 +112,9 @@ int main() {
     std::string input = read();
 
     ParsedCommand command = parseCommand(input);
-    ParseResult result = executeCommand(command);
+    Result result = executeCommand(command);
     if (!result.success) {
-      std::cout << result.error << std::endl;
+      std::cout << result.message << std::endl;
     }
   }
 

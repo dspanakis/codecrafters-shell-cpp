@@ -5,15 +5,15 @@ enum class CommandType {
   Type
 };
 
-struct ParseResult {
+struct Result {
   bool success;
-  std::string error;
+  std::string message;
 
-  static ParseResult ok() {
-    return {true, ""};
+  static Result ok(std::string message) {
+    return {true, std::move(message)};
   }
 
-  static ParseResult fail(std::string message) {
+  static Result fail(std::string message) {
     return {false, std::move(message)};
   }
 };
