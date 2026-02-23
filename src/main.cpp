@@ -92,24 +92,41 @@ Result executeTypeCommand(const string& args) {
 }
 
 Result executeExecutableCommand(const ParsedCommand& command) {
-  const string executablePath = findExecutableCommand(command.name).message;
-  if (executablePath.empty()) {
-    return Result::fail(command.name + ": not found");
+  vector<string> arguments;
+  arguments.push_back(command.name);
+
+  if (!command.args.empty()) {
+    const auto splitArgs = split(command.args, ' ');
+    for (const auto& arg : splitArgs) {
+      if (!arg.empty()) {
+        arguments.push_back(arg);
+      }
+    }
   }
 
-  pid_t pid = fork();
-  if (pid == -1) {
-    return Result::fail("Failed to fork process");
-  } else if (pid == 0) {
-    // Child process
-    execl(executablePath.c_str(), command.name.c_str(), command.args.c_str(), nullptr);
-    std::exit(1); // If exec fails, exit child process
-  } else {
-    // Parent process
-    int status;
-    waitpid(pid, &status, 0);
-    return Result::ok("");
+  vector<char*> argv;
+  argv.reserve(arguments.size() + 1);
+  for (auto& argument : arguments) {
+    argv.push_back(const_cast<char*>(argument.c_str()));
   }
+  argv.push_back(nullptr);
+
+  const pid_t childPid = fork();
+  if (childPid < 0) {
+    return Result::fail("fork failed");
+  }
+
+  if (childPid == 0) {
+    execvp(command.name.c_str(), argv.data());
+    std::exit(1);
+  }
+
+  int status = 0;
+  if (waitpid(childPid, &status, 0) < 0) {
+    return Result::fail("waitpid failed");
+  }
+
+  return Result::ok("");
 }
 
 Result executeCommand(const ParsedCommand& command) {
