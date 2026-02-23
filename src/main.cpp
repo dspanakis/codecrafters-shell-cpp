@@ -1,45 +1,56 @@
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#include <vector>
+#include <sstream>
+#include <unistd.h>
+#include "structs.h"
 
-std::string read() {
-  std::string input;
-  std::getline(std::cin, input);
+using std::cout;
+using std::cin;
+using std::getline;
+using std::string;
+using std::vector;
+using std::endl;
+
+string read() {
+  string input;
+  getline(cin, input);
   return input;
 }
 
-struct ParseResult {
-  bool success;
-  std::string error;
-
-  static ParseResult ok() {
-    return {true, ""};
+vector<string> split(const string& str, char delimiter) {
+  vector<string> tokens;
+  string token;
+  std::istringstream tokenStream(str);
+  while (std::getline(tokenStream, token, delimiter)) {
+    tokens.push_back(token);
   }
+  return tokens;
+}
 
-  static ParseResult fail(std::string message) {
-    return {false, std::move(message)};
+bool isBuiltinCommand(const string& command) {
+  return command == "exit" || command == "echo" || command == "type";
+}
+
+string* findExecutableCommand(const string& command) {
+  const string pathEnv = std::getenv("PATH");
+  const auto paths = split(pathEnv, ':');
+  for (const auto& path : paths) {
+    const string fullPath = path + "/" + command;
+    if (access(fullPath.c_str(), X_OK) == 0) {
+      return new string(fullPath);
+    }
   }
-};
+  return nullptr;
+}
 
-enum class CommandType {
-  Exit,
-  Echo,
-  Unknown,
-  Type
-};
-
-struct ParsedCommand {
-  CommandType type;
-  std::string name;
-  std::string args;
-};
-
-ParsedCommand parseCommand(const std::string& input) {
+ParsedCommand parseCommand(const string& input) {
   std::size_t separator = input.find(' ');
-  std::string commandName = separator == std::string::npos
+  string commandName = separator == string::npos
                                 ? input
                                 : input.substr(0, separator);
-  std::string commandArgs = separator == std::string::npos
+  string commandArgs = separator == string::npos
                                 ? ""
                                 : input.substr(separator + 1);
 
@@ -58,13 +69,21 @@ ParsedCommand parseCommand(const std::string& input) {
   return {CommandType::Unknown, commandName, commandArgs};
 }
 
-ParseResult executeTypeCommand(const std::string& args) {
+ParseResult executeTypeCommand(const string& args) {
   ParsedCommand command = parseCommand(args);
-  if (command.type == CommandType::Unknown) {
-    return ParseResult::fail(args + ": not found");
+
+  if (command.type != CommandType::Unknown) {
+    cout << args << " is a shell builtin" << endl;
+    return ParseResult::ok();
   }
-  std::cout << args << " is a shell builtin" << std::endl;
-  return ParseResult::ok();
+
+  const string* executablePath = findExecutableCommand(command.name);
+  if (executablePath) {
+    cout << args << " is an executable command" << endl;
+    delete executablePath;
+    return ParseResult::ok();
+  }
+  return ParseResult::fail(command.name + ": command not found");
 }
 
 ParseResult executeCommand(const ParsedCommand& command) {
@@ -72,7 +91,7 @@ ParseResult executeCommand(const ParsedCommand& command) {
   case CommandType::Exit:
     std::exit(0);
   case CommandType::Echo:
-    std::cout << command.args << std::endl;
+    cout << command.args << endl;
     return ParseResult::ok();
   case CommandType::Type:
     return executeTypeCommand(command.args);
