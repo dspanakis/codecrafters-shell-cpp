@@ -83,7 +83,7 @@ ParseResult executeTypeCommand(const string& args) {
     delete executablePath;
     return ParseResult::ok();
   }
-  return ParseResult::fail(command.name + ": command not found");
+  return ParseResult::fail(command.name + ": not found");
 }
 
 ParseResult executeCommand(const ParsedCommand& command) {
