@@ -1,8 +1,14 @@
+#pragma once
+
+#include <string>
+#include <utility>
+
 enum class CommandType {
   Exit,
   Echo,
   Unknown,
   Type,
+  Pwd,
   Executable
 };
 
