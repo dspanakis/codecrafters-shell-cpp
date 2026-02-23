@@ -78,7 +78,7 @@ ParsedCommand parseCommand(const string& input) {
 Result executeTypeCommand(const string& args) {
   ParsedCommand command = parseCommand(args);
 
-  if (command.type != CommandType::Unknown) {
+  if (command.type != CommandType::Unknown && command.type != CommandType::Executable) {
     cout << args << " is a shell builtin" << endl;
     return Result::ok("");
   }
