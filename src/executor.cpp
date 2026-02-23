@@ -80,6 +80,14 @@ Result executeCdCommand(const std::string& args) {
     return Result::fail("cd: missing argument");
   }
 
+  if (args == "~") {
+    const char* homeDir = std::getenv("HOME");
+    if (homeDir == nullptr) {
+      return Result::fail("cd: HOME environment variable not set");
+    }
+    return executeCdCommand(homeDir);
+  }
+
   if (chdir(args.c_str()) != 0) {
     return Result::fail("cd: " + args + ": No such file or directory");
   }
