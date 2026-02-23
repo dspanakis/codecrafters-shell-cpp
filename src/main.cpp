@@ -16,11 +16,14 @@ ParseResult parse(std::string input) {
   if (input == "exit") {
     exit(0);
   }
-  if (input == "echo") {
+
+  std::string firstWord = input.substr(0, input.find(' '));
+
+  if (firstWord == "echo") {
     std::cout << "echo" << std::endl;
     return {true, nullptr};
   }
-  return {false, new std::string(input + ": command not found")};
+  return {false, new std::string(firstWord + ": command not found")};
 }
 
 int main() {
