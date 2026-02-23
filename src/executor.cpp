@@ -8,7 +8,6 @@
 
 #include "parser.h"
 #include "path_utils.h"
-#include "string_utils.h"
 
 Result executeTypeCommand(const std::string& args) {
   ParsedCommand command = parseCommand(args);
@@ -41,13 +40,8 @@ Result executeExecutableCommand(const ParsedCommand& command) {
   std::vector<std::string> arguments;
   arguments.push_back(command.name);
 
-  if (!command.args.empty()) {
-    const auto splitArgs = split(command.args, ' ');
-    for (const auto& arg : splitArgs) {
-      if (!arg.empty()) {
-        arguments.push_back(arg);
-      }
-    }
+  for (const auto& arg : command.parsedArgsVector) {
+    arguments.push_back(arg);
   }
 
   std::vector<char*> argv;
@@ -95,13 +89,23 @@ Result executeCdCommand(const std::string& args) {
   return Result::ok("");
 }
 
+Result executeEchoCommand(const std::vector<std::string>& args) {
+  for (std::size_t i = 0; i < args.size(); i++) {
+    if (i > 0) {
+      std::cout << " ";
+    }
+    std::cout << args[i];
+  }
+  std::cout << std::endl;
+  return Result::ok("");
+}
+
 Result executeCommand(const ParsedCommand& command) {
   switch (command.type) {
   case CommandType::Exit:
     std::exit(0);
   case CommandType::Echo:
-    std::cout << command.args << std::endl;
-    return Result::ok("");
+    return executeEchoCommand(command.parsedArgsVector);
   case CommandType::Type:
     return executeTypeCommand(command.args);
   case CommandType::Pwd:

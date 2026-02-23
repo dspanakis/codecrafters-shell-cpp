@@ -2,6 +2,7 @@
 
 #include <string>
 #include <utility>
+#include <vector>
 
 enum class CommandType {
   Exit,
@@ -30,4 +31,5 @@ struct ParsedCommand {
   CommandType type;
   std::string name;
   std::string args;
+  std::vector<std::string> parsedArgsVector;
 };

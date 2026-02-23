@@ -1,4 +1,45 @@
 #include "parser.h"
+#include <cctype>
+#include <sstream>
+#include <vector>
+
+using std::string;
+using std::vector;
+
+vector<std::string> parseArgs(const std::string& str) {
+  vector<std::string> args;
+  std::string current;
+  bool inSingleQuotes = false;
+  bool inDoubleQuotes = false;
+
+  for (char ch : str) {
+    if (ch == '\'' && !inDoubleQuotes) {
+      inSingleQuotes = !inSingleQuotes;
+      continue;
+    }
+
+    if (ch == '"' && !inSingleQuotes) {
+      inDoubleQuotes = !inDoubleQuotes;
+      continue;
+    }
+
+    if (std::isspace(static_cast<unsigned char>(ch)) && !inSingleQuotes && !inDoubleQuotes) {
+      if (!current.empty()) {
+        args.push_back(current);
+        current.clear();
+      }
+      continue;
+    }
+
+    current.push_back(ch);
+  }
+
+  if (!current.empty()) {
+    args.push_back(current);
+  }
+
+  return args;
+}
 
 ParsedCommand parseCommand(const std::string& input) {
   std::size_t separator = input.find(' ');
@@ -9,25 +50,28 @@ ParsedCommand parseCommand(const std::string& input) {
                                 ? ""
                                 : input.substr(separator + 1);
 
+  const auto parsedArgsVector = parseArgs(commandArgs);
+ 
+
   if (input == "exit") {
-    return {CommandType::Exit, commandName, commandArgs};
+    return {CommandType::Exit, commandName, commandArgs, parsedArgsVector};
   }
 
   if (commandName == "echo") {
-    return {CommandType::Echo, commandName, commandArgs};
+    return {CommandType::Echo, commandName, commandArgs, parsedArgsVector};
   }
 
   if (commandName == "type") {
-    return {CommandType::Type, commandName, commandArgs};
+    return {CommandType::Type, commandName, commandArgs, parsedArgsVector};
   }
 
   if (commandName == "pwd") {
-    return {CommandType::Pwd, commandName, commandArgs};
+    return {CommandType::Pwd, commandName, commandArgs, parsedArgsVector};
   }
 
   if (commandName == "cd") {
-    return {CommandType::Cd, commandName, commandArgs};
+    return {CommandType::Cd, commandName, commandArgs, parsedArgsVector};
   }
 
-  return {CommandType::Unknown, commandName, commandArgs};
+  return {CommandType::Unknown, commandName, commandArgs, parsedArgsVector};
 }
