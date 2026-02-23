@@ -13,6 +13,11 @@ vector<std::string> parseArgs(const std::string& str) {
   bool inDoubleQuotes = false;
 
   for (char ch : str) {
+    if (ch == '\\' && !inSingleQuotes) {
+      current.push_back(ch);
+      continue;
+    }
+
     if (ch == '\'' && !inDoubleQuotes) {
       inSingleQuotes = !inSingleQuotes;
       continue;
