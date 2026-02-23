@@ -18,9 +18,9 @@ ParseResult parse(std::string input) {
   }
 
   std::string firstWord = input.substr(0, input.find(' '));
-
+  std::string rest = input.substr(input.find(' ') + 1);
   if (firstWord == "echo") {
-    std::cout << "echo" << std::endl;
+    std::cout << rest << std::endl;
     return {true, nullptr};
   }
   return {false, new std::string(firstWord + ": command not found")};
