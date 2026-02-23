@@ -9,14 +9,21 @@ std::string read() {
 
 struct ParseResult {
   bool success;
-  std::string error;
+  std::string* error;
 };
 
 ParseResult parse(std::string input) {
-  return {false, input + ": command not found"};
+  if (input == "exit") {
+    exit(0);
+  }
+  return {false, new std::string(input + ": command not found")};
 }
 
 int main() {
+  // flush after every std::cout / std:cerr
+  std::cout << std::unitbuf;
+  std::cerr << std::unitbuf;
+
   // Flush after every std::cout / std:cerr
   std::cout << std::unitbuf;
   std::cerr << std::unitbuf;
@@ -28,9 +35,9 @@ int main() {
 
     ParseResult result = parse(input);
     if (!result.success) {
-      std::cout << result.error << std::endl;
+      std::cout << *(result.error) << std::endl;
+      delete result.error;
     }
   }
-
 
 }
