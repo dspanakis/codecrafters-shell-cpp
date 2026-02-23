@@ -61,7 +61,7 @@ ParsedCommand parseCommand(const std::string& input) {
 ParseResult executeTypeCommand(const std::string& args) {
   ParsedCommand command = parseCommand(args);
   if (command.type == CommandType::Unknown) {
-    return ParseResult::fail(args + ": command not found");
+    return ParseResult::fail(args + ": not found");
   }
   std::cout << args << " is a shell builtin" << std::endl;
   return ParseResult::ok();
