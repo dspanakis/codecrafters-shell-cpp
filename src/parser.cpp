@@ -11,10 +11,18 @@ vector<std::string> parseArgs(const std::string& str) {
   std::string current;
   bool inSingleQuotes = false;
   bool inDoubleQuotes = false;
+  bool escapeNext = false;
 
   for (char ch : str) {
-    if (ch == '\\' && !inSingleQuotes) {
+    // Handle escaped characters    
+    if (escapeNext) {
       current.push_back(ch);
+      escapeNext = false;
+      continue;
+    }
+
+    if (ch == '\\' && !inSingleQuotes) {
+      escapeNext = true;
       continue;
     }
 
