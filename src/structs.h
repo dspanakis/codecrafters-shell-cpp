@@ -14,6 +14,16 @@ enum class CommandType {
   Cd
 };
 
+enum class RedirectionType {
+  WriteTruncate
+};
+
+struct Redirection {
+  int sourceFd;
+  RedirectionType type;
+  std::string target;
+};
+
 struct Result {
   bool success;
   std::string message;
@@ -32,4 +42,5 @@ struct ParsedCommand {
   std::string name;
   std::string args;
   std::vector<std::string> parsedArgsVector;
+  std::vector<Redirection> redirections;
 };

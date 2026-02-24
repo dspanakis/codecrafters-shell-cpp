@@ -1,5 +1,6 @@
 #include "executor.h"
 
+#include <fcntl.h>
 #include <cstdlib>
 #include <iostream>
 #include <vector>
@@ -8,6 +9,61 @@
 
 #include "parser.h"
 #include "path_utils.h"
+
+bool applyRedirections(const std::vector<Redirection>& redirections) {
+  for (const auto& redirection : redirections) {
+    if (redirection.type == RedirectionType::WriteTruncate) {
+      const int fileDescriptor = open(redirection.target.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+      if (fileDescriptor < 0) {
+        return false;
+      }
+
+      if (dup2(fileDescriptor, redirection.sourceFd) < 0) {
+        close(fileDescriptor);
+        return false;
+      }
+
+      close(fileDescriptor);
+    }
+  }
+
+  return true;
+}
+
+bool applyRedirectionsWithBackup(const std::vector<Redirection>& redirections,
+                                 std::vector<std::pair<int, int>>& backups) {
+  for (const auto& redirection : redirections) {
+    const int backupFd = dup(redirection.sourceFd);
+    if (backupFd < 0) {
+      return false;
+    }
+
+    backups.push_back({redirection.sourceFd, backupFd});
+
+    if (redirection.type == RedirectionType::WriteTruncate) {
+      const int fileDescriptor = open(redirection.target.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
+      if (fileDescriptor < 0) {
+        return false;
+      }
+
+      if (dup2(fileDescriptor, redirection.sourceFd) < 0) {
+        close(fileDescriptor);
+        return false;
+      }
+
+      close(fileDescriptor);
+    }
+  }
+
+  return true;
+}
+
+void restoreRedirections(const std::vector<std::pair<int, int>>& backups) {
+  for (auto it = backups.rbegin(); it != backups.rend(); ++it) {
+    dup2(it->second, it->first);
+    close(it->second);
+  }
+}
 
 Result executeTypeCommand(const std::string& args) {
   ParsedCommand command = parseCommand(args);
@@ -57,6 +113,10 @@ Result executeExecutableCommand(const ParsedCommand& command) {
   }
 
   if (childPid == 0) {
+    if (!applyRedirections(command.redirections)) {
+      std::exit(1);
+    }
+
     execvp(command.name.c_str(), argv.data());
     std::exit(1);
   }
@@ -67,6 +127,58 @@ Result executeExecutableCommand(const ParsedCommand& command) {
   }
 
   return Result::ok("");
+}
+
+Result executeBuiltinWithRedirection(const ParsedCommand& command, Result (*callback)()) {
+  if (command.redirections.empty()) {
+    return callback();
+  }
+
+  std::vector<std::pair<int, int>> backups;
+  if (!applyRedirectionsWithBackup(command.redirections, backups)) {
+    restoreRedirections(backups);
+    return Result::fail("redirection failed");
+  }
+
+  Result result = callback();
+  restoreRedirections(backups);
+  return result;
+}
+
+Result executeBuiltinWithRedirection(const ParsedCommand& command,
+                                     Result (*callback)(const std::string&),
+                                     const std::string& args) {
+  if (command.redirections.empty()) {
+    return callback(args);
+  }
+
+  std::vector<std::pair<int, int>> backups;
+  if (!applyRedirectionsWithBackup(command.redirections, backups)) {
+    restoreRedirections(backups);
+    return Result::fail("redirection failed");
+  }
+
+  Result result = callback(args);
+  restoreRedirections(backups);
+  return result;
+}
+
+Result executeBuiltinWithRedirection(const ParsedCommand& command,
+                                     Result (*callback)(const std::vector<std::string>&),
+                                     const std::vector<std::string>& args) {
+  if (command.redirections.empty()) {
+    return callback(args);
+  }
+
+  std::vector<std::pair<int, int>> backups;
+  if (!applyRedirectionsWithBackup(command.redirections, backups)) {
+    restoreRedirections(backups);
+    return Result::fail("redirection failed");
+  }
+
+  Result result = callback(args);
+  restoreRedirections(backups);
+  return result;
 }
 
 Result executeCdCommand(const std::string& args) {
@@ -105,13 +217,13 @@ Result executeCommand(const ParsedCommand& command) {
   case CommandType::Exit:
     std::exit(0);
   case CommandType::Echo:
-    return executeEchoCommand(command.parsedArgsVector);
+    return executeBuiltinWithRedirection(command, executeEchoCommand, command.parsedArgsVector);
   case CommandType::Type:
-    return executeTypeCommand(command.args);
+    return executeBuiltinWithRedirection(command, executeTypeCommand, command.args);
   case CommandType::Pwd:
-    return executePwdCommand();
+    return executeBuiltinWithRedirection(command, executePwdCommand);
   case CommandType::Cd:
-    return executeCdCommand(command.args);
+    return executeBuiltinWithRedirection(command, executeCdCommand, command.args);
   case CommandType::Executable:
     return executeExecutableCommand(command);
   case CommandType::Unknown: {
