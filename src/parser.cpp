@@ -20,6 +20,44 @@ ParsedArguments extractRedirections(const vector<std::string>& rawArgs)
     {
         const std::string& token = rawArgs[index];
 
+        if (token == ">>" || token == "1>>")
+        {
+            if (index + 1 < rawArgs.size())
+            {
+                result.redirections.push_back({1, RedirectionType::WriteAppend, rawArgs[index + 1]});
+                index++;
+            }
+            continue;
+        }
+
+        if (token == "2>>")
+        {
+            if (index + 1 < rawArgs.size())
+            {
+                result.redirections.push_back({2, RedirectionType::WriteAppend, rawArgs[index + 1]});
+                index++;
+            }
+            continue;
+        }
+
+        if (token.rfind("1>>", 0) == 0 && token.size() > 3)
+        {
+            result.redirections.push_back({1, RedirectionType::WriteAppend, token.substr(3)});
+            continue;
+        }
+
+        if (token.rfind("2>>", 0) == 0 && token.size() > 3)
+        {
+            result.redirections.push_back({2, RedirectionType::WriteAppend, token.substr(3)});
+            continue;
+        }
+
+        if (token.rfind(">>", 0) == 0 && token.size() > 2)
+        {
+            result.redirections.push_back({1, RedirectionType::WriteAppend, token.substr(2)});
+            continue;
+        }
+
         if (token == ">" || token == "1>")
         {
             if (index + 1 < rawArgs.size())

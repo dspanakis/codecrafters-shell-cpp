@@ -15,7 +15,8 @@ enum class CommandType {
 };
 
 enum class RedirectionType {
-  WriteTruncate
+  WriteTruncate,
+  WriteAppend
 };
 
 struct Redirection {

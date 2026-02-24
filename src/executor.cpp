@@ -10,21 +10,27 @@
 #include "parser.h"
 #include "path_utils.h"
 
+int getOpenFlags(const Redirection& redirection) {
+  if (redirection.type == RedirectionType::WriteAppend) {
+    return O_WRONLY | O_CREAT | O_APPEND;
+  }
+
+  return O_WRONLY | O_CREAT | O_TRUNC;
+}
+
 bool applyRedirections(const std::vector<Redirection>& redirections) {
   for (const auto& redirection : redirections) {
-    if (redirection.type == RedirectionType::WriteTruncate) {
-      const int fileDescriptor = open(redirection.target.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-      if (fileDescriptor < 0) {
-        return false;
-      }
-
-      if (dup2(fileDescriptor, redirection.sourceFd) < 0) {
-        close(fileDescriptor);
-        return false;
-      }
-
-      close(fileDescriptor);
+    const int fileDescriptor = open(redirection.target.c_str(), getOpenFlags(redirection), 0644);
+    if (fileDescriptor < 0) {
+      return false;
     }
+
+    if (dup2(fileDescriptor, redirection.sourceFd) < 0) {
+      close(fileDescriptor);
+      return false;
+    }
+
+    close(fileDescriptor);
   }
 
   return true;
@@ -40,19 +46,17 @@ bool applyRedirectionsWithBackup(const std::vector<Redirection>& redirections,
 
     backups.push_back({redirection.sourceFd, backupFd});
 
-    if (redirection.type == RedirectionType::WriteTruncate) {
-      const int fileDescriptor = open(redirection.target.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-      if (fileDescriptor < 0) {
-        return false;
-      }
-
-      if (dup2(fileDescriptor, redirection.sourceFd) < 0) {
-        close(fileDescriptor);
-        return false;
-      }
-
-      close(fileDescriptor);
+    const int fileDescriptor = open(redirection.target.c_str(), getOpenFlags(redirection), 0644);
+    if (fileDescriptor < 0) {
+      return false;
     }
+
+    if (dup2(fileDescriptor, redirection.sourceFd) < 0) {
+      close(fileDescriptor);
+      return false;
+    }
+
+    close(fileDescriptor);
   }
 
   return true;
