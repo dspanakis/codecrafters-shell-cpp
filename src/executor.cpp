@@ -2,6 +2,7 @@
 
 #include <fcntl.h>
 #include <cstdlib>
+#include <iomanip>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -265,7 +266,7 @@ Result executeHistoryCommand(const std::vector<std::string>& args) {
   }
 
   for (int index = startIndex; index < count; index++) {
-    std::cout << index + 1 << " " << history[index] << std::endl;
+    std::cout << std::setw(5) << index + 1 << "  " << history[index] << std::endl;
   }
 
   return Result::ok("");

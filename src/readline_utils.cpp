@@ -168,8 +168,6 @@ char* read_by_line() {
     if (historyPath.empty()) {
       historyPath = getDefaultHistoryPath();
     }
-
-    loadHistoryFromFile(historyPath);
   }
 
   rl_attempted_completion_function = commandCompletion;
