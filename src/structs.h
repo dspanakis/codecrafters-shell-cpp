@@ -7,6 +7,7 @@
 enum class CommandType {
   Exit,
   Echo,
+  History,
   Unknown,
   Type,
   Pwd,

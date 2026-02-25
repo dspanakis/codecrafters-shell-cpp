@@ -243,6 +243,11 @@ ParsedCommand parseSingleCommand(const std::string &input)
         return {CommandType::Echo, commandName, commandArgs, parsedArguments.args, parsedArguments.redirections};
     }
 
+    if (commandName == "history")
+    {
+        return {CommandType::History, commandName, commandArgs, parsedArguments.args, parsedArguments.redirections};
+    }
+
     if (commandName == "type")
     {
         return {CommandType::Type, commandName, commandArgs, parsedArguments.args, parsedArguments.redirections};

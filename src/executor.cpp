@@ -3,12 +3,14 @@
 #include <fcntl.h>
 #include <cstdlib>
 #include <iostream>
+#include <string>
 #include <vector>
 #include <unistd.h>
 #include <sys/wait.h>
 
 #include "parser.h"
 #include "path_utils.h"
+#include "readline_utils.h"
 
 int getOpenFlags(const Redirection& redirection) {
   if (redirection.type == RedirectionType::WriteAppend) {
@@ -221,6 +223,47 @@ Result executeEchoCommand(const std::vector<std::string>& args) {
   return Result::ok("");
 }
 
+bool isNumeric(const std::string& value) {
+  if (value.empty()) {
+    return false;
+  }
+
+  for (char ch : value) {
+    if (ch < '0' || ch > '9') {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+Result executeHistoryCommand(const std::vector<std::string>& args) {
+  const std::vector<std::string>& history = get_shell_history();
+  if (history.empty()) {
+    return Result::ok("");
+  }
+
+  int count = static_cast<int>(history.size());
+  int startIndex = 0;
+
+  if (!args.empty()) {
+    if (args.size() > 1 || !isNumeric(args[0])) {
+      return Result::fail("history: invalid argument");
+    }
+
+    const int requested = std::stoi(args[0]);
+    if (requested < count) {
+      startIndex = count - requested;
+    }
+  }
+
+  for (int index = startIndex; index < count; index++) {
+    std::cout << index + 1 << " " << history[index] << std::endl;
+  }
+
+  return Result::ok("");
+}
+
 Result resolveCommand(const ParsedCommand& command, ParsedCommand& resolvedCommand) {
   if (command.type != CommandType::Unknown) {
     resolvedCommand = command;
@@ -243,6 +286,8 @@ Result executeResolvedCommand(const ParsedCommand& command, bool runExecutableIn
     std::exit(0);
   case CommandType::Echo:
     return executeBuiltinWithRedirection(command, executeEchoCommand, command.parsedArgsVector);
+  case CommandType::History:
+    return executeBuiltinWithRedirection(command, executeHistoryCommand, command.parsedArgsVector);
   case CommandType::Type:
     return executeBuiltinWithRedirection(command, executeTypeCommand, command.args);
   case CommandType::Pwd:

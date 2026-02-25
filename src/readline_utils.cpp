@@ -10,8 +10,10 @@
 #include <readline/history.h>
 #include <readline/readline.h>
 
+std::vector<std::string> shellHistory;
+
 std::vector<std::string> getCommandCandidates() {
-  std::set<std::string> uniqueCandidates = {"cd", "echo", "exit", "pwd", "type"};
+  std::set<std::string> uniqueCandidates = {"cd", "echo", "exit", "history", "pwd", "type"};
 
   const char* rawPath = std::getenv("PATH");
   if (rawPath != nullptr) {
@@ -76,8 +78,22 @@ char** commandCompletion(const char* text, int start, int end) {
 }
 
 char* read_by_line() {
+  static bool initialized = false;
+  if (!initialized) {
+    using_history();
+    initialized = true;
+  }
+
   rl_attempted_completion_function = commandCompletion;
   rl_bind_key('\t', rl_complete);
   char* input = readline("$ ");
+  if (input != nullptr && input[0] != '\0') {
+    shellHistory.push_back(input);
+    add_history(input);
+  }
   return input;
+}
+
+const std::vector<std::string>& get_shell_history() {
+  return shellHistory;
 }
