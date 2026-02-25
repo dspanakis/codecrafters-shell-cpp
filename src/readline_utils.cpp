@@ -14,6 +14,7 @@
 std::vector<std::string> shellHistory;
 std::string historyPath;
 std::string historyFileName = ".custom_shell_history";
+std::size_t persistedHistoryCount = 0;
 
 std::string expandUserPath(const std::string& path) {
   if (path.empty() || path[0] != '~') {
@@ -78,6 +79,8 @@ bool load_history_from_path(const std::string& filePath) {
     add_history(line.c_str());
   }
 
+  persistedHistoryCount = shellHistory.size();
+
   return true;
 }
 
@@ -92,6 +95,8 @@ bool write_history_to_path(const std::string& filePath) {
     output << entry << '\n';
   }
 
+  persistedHistoryCount = shellHistory.size();
+
   return true;
 }
 
@@ -102,9 +107,15 @@ bool append_history_to_path(const std::string& filePath) {
     return false;
   }
 
-  for (const auto& entry : shellHistory) {
-    output << entry << '\n';
+  if (persistedHistoryCount > shellHistory.size()) {
+    persistedHistoryCount = shellHistory.size();
   }
+
+  for (std::size_t index = persistedHistoryCount; index < shellHistory.size(); index++) {
+    output << shellHistory[index] << '\n';
+  }
+
+  persistedHistoryCount = shellHistory.size();
 
   return true;
 }
