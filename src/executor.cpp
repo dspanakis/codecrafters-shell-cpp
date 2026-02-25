@@ -239,18 +239,9 @@ bool isNumeric(const std::string& value) {
 
 Result executeHistoryCommand(const std::vector<std::string>& args) {
   if (args.size() == 2 && args[0] == "-r") {
-    const std::vector<std::string>& historyBeforeLoad = get_shell_history();
-    const int startIndex = static_cast<int>(historyBeforeLoad.size());
-
     if (!load_history_from_path(args[1])) {
       return Result::fail("history: unable to read history file");
     }
-
-    const std::vector<std::string>& historyAfterLoad = get_shell_history();
-    for (int index = startIndex; index < static_cast<int>(historyAfterLoad.size()); index++) {
-      std::cout << index + 1 << " " << historyAfterLoad[index] << std::endl;
-    }
-
     return Result::ok("");
   }
 
