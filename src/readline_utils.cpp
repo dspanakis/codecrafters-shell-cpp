@@ -63,6 +63,15 @@ void loadHistoryFromFile(const std::string& filePath) {
   }
 }
 
+std::string getHistoryPathFromEnvironment() {
+  const char* histfile = std::getenv("HISTFILE");
+  if (histfile == nullptr || histfile[0] == '\0') {
+    return "";
+  }
+
+  return expandUserPath(histfile);
+}
+
 bool load_history_from_path(const std::string& filePath) {
   std::ifstream input(expandUserPath(filePath));
   if (!input.is_open()) {
@@ -207,6 +216,8 @@ char* read_by_line() {
     if (historyPath.empty()) {
       historyPath = getDefaultHistoryPath();
     }
+
+    load_history_from_path(historyPath);
   }
 
   rl_attempted_completion_function = commandCompletion;
@@ -222,6 +233,12 @@ char* read_by_line() {
 
 void initialize_history_file(const std::string& historyFilePath) {
   if (historyFilePath.empty()) {
+    const std::string envHistoryPath = getHistoryPathFromEnvironment();
+    if (!envHistoryPath.empty()) {
+      historyPath = envHistoryPath;
+      return;
+    }
+
     historyPath = getDefaultHistoryPath();
     return;
   }
