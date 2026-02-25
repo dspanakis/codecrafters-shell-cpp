@@ -45,3 +45,7 @@ struct ParsedCommand {
   std::vector<std::string> parsedArgsVector;
   std::vector<Redirection> redirections;
 };
+
+struct ParsedPipeline {
+  std::vector<ParsedCommand> commands;
+};

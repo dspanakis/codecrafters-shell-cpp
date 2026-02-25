@@ -7,6 +7,72 @@
 using std::string;
 using std::vector;
 
+std::string trimWhitespace(const std::string& value) {
+    std::size_t start = 0;
+    while (start < value.size() && std::isspace(static_cast<unsigned char>(value[start]))) {
+        start++;
+    }
+
+    std::size_t end = value.size();
+    while (end > start && std::isspace(static_cast<unsigned char>(value[end - 1]))) {
+        end--;
+    }
+
+    return value.substr(start, end - start);
+}
+
+vector<std::string> splitPipelineSegments(const std::string& input)
+{
+    vector<std::string> segments;
+    std::string current;
+    bool inSingleQuotes = false;
+    bool inDoubleQuotes = false;
+    bool escapeNext = false;
+
+    for (char ch : input)
+    {
+        if (escapeNext)
+        {
+            current.push_back(ch);
+            escapeNext = false;
+            continue;
+        }
+
+        if (ch == '\\' && !inSingleQuotes)
+        {
+            escapeNext = true;
+            current.push_back(ch);
+            continue;
+        }
+
+        if (ch == '\'' && !inDoubleQuotes)
+        {
+            inSingleQuotes = !inSingleQuotes;
+            current.push_back(ch);
+            continue;
+        }
+
+        if (ch == '"' && !inSingleQuotes)
+        {
+            inDoubleQuotes = !inDoubleQuotes;
+            current.push_back(ch);
+            continue;
+        }
+
+        if (ch == '|' && !inSingleQuotes && !inDoubleQuotes)
+        {
+            segments.push_back(trimWhitespace(current));
+            current.clear();
+            continue;
+        }
+
+        current.push_back(ch);
+    }
+
+    segments.push_back(trimWhitespace(current));
+    return segments;
+}
+
 struct ParsedArguments {
     vector<std::string> args;
     vector<Redirection> redirections;
@@ -159,7 +225,7 @@ vector<std::string> parseArgs(const std::string &str)
     return args;
 }
 
-ParsedCommand parseCommand(const std::string &input)
+ParsedCommand parseSingleCommand(const std::string &input)
 {
     const auto tokens = parseArgs(input);
     const auto commandName = tokens.empty() ? "" : tokens[0];
@@ -193,4 +259,32 @@ ParsedCommand parseCommand(const std::string &input)
     }
 
     return {CommandType::Unknown, commandName, commandArgs, parsedArguments.args, parsedArguments.redirections};
+}
+
+ParsedCommand parseCommand(const std::string &input)
+{
+    return parseSingleCommand(input);
+}
+
+ParsedPipeline parsePipeline(const std::string& input)
+{
+    ParsedPipeline pipeline;
+    const auto segments = splitPipelineSegments(input);
+
+    for (const auto& segment : segments)
+    {
+        if (segment.empty())
+        {
+            continue;
+        }
+
+        pipeline.commands.push_back(parseSingleCommand(segment));
+    }
+
+    if (pipeline.commands.empty())
+    {
+        pipeline.commands.push_back(parseSingleCommand(""));
+    }
+
+    return pipeline;
 }

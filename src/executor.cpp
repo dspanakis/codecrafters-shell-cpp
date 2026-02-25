@@ -216,6 +216,45 @@ Result executeEchoCommand(const std::vector<std::string>& args) {
   return Result::ok("");
 }
 
+Result executeCommandInChild(const ParsedCommand& command) {
+  if (!applyRedirections(command.redirections)) {
+    return Result::fail("redirection failed");
+  }
+
+  switch (command.type) {
+  case CommandType::Exit:
+    std::exit(0);
+  case CommandType::Echo:
+    return executeEchoCommand(command.parsedArgsVector);
+  case CommandType::Type:
+    return executeTypeCommand(command.args);
+  case CommandType::Pwd:
+    return executePwdCommand();
+  case CommandType::Cd:
+    return executeCdCommand(command.args);
+  case CommandType::Executable:
+  case CommandType::Unknown: {
+    std::vector<std::string> arguments;
+    arguments.push_back(command.name);
+    for (const auto& arg : command.parsedArgsVector) {
+      arguments.push_back(arg);
+    }
+
+    std::vector<char*> argv;
+    argv.reserve(arguments.size() + 1);
+    for (auto& argument : arguments) {
+      argv.push_back(const_cast<char*>(argument.c_str()));
+    }
+    argv.push_back(nullptr);
+
+    execvp(command.name.c_str(), argv.data());
+    return Result::fail(command.name + ": command not found");
+  }
+  }
+
+  return Result::ok("");
+}
+
 Result executeCommand(const ParsedCommand& command) {
   switch (command.type) {
   case CommandType::Exit:
@@ -240,6 +279,104 @@ Result executeCommand(const ParsedCommand& command) {
 
     return Result::fail(command.name + ": command not found");
   }
+  }
+
+  return Result::ok("");
+}
+
+Result executePipeline(const ParsedPipeline& pipeline) {
+  if (pipeline.commands.empty()) {
+    return Result::ok("");
+  }
+
+  if (pipeline.commands.size() == 1) {
+    return executeCommand(pipeline.commands[0]);
+  }
+
+  for (const auto& command : pipeline.commands) {
+    if (command.name.empty()) {
+      return Result::fail("invalid null command");
+    }
+
+    if (command.type == CommandType::Unknown) {
+      const Result executablePath = findExecutableCommand(command.name);
+      if (!executablePath.success) {
+        return Result::fail(command.name + ": command not found");
+      }
+    }
+  }
+
+  std::vector<pid_t> childPids;
+  childPids.reserve(pipeline.commands.size());
+
+  int previousReadFd = -1;
+  for (std::size_t index = 0; index < pipeline.commands.size(); index++) {
+    int pipeFds[2] = {-1, -1};
+    const bool hasNext = index + 1 < pipeline.commands.size();
+    if (hasNext && pipe(pipeFds) < 0) {
+      if (previousReadFd != -1) {
+        close(previousReadFd);
+      }
+      return Result::fail("pipe failed");
+    }
+
+    const pid_t childPid = fork();
+    if (childPid < 0) {
+      if (previousReadFd != -1) {
+        close(previousReadFd);
+      }
+      if (hasNext) {
+        close(pipeFds[0]);
+        close(pipeFds[1]);
+      }
+      return Result::fail("fork failed");
+    }
+
+    if (childPid == 0) {
+      if (previousReadFd != -1 && dup2(previousReadFd, STDIN_FILENO) < 0) {
+        std::exit(1);
+      }
+
+      if (hasNext && dup2(pipeFds[1], STDOUT_FILENO) < 0) {
+        std::exit(1);
+      }
+
+      if (previousReadFd != -1) {
+        close(previousReadFd);
+      }
+      if (hasNext) {
+        close(pipeFds[0]);
+        close(pipeFds[1]);
+      }
+
+      const Result result = executeCommandInChild(pipeline.commands[index]);
+      if (!result.success) {
+        std::cout << result.message << std::endl;
+      }
+      std::exit(result.success ? 0 : 1);
+    }
+
+    childPids.push_back(childPid);
+
+    if (previousReadFd != -1) {
+      close(previousReadFd);
+    }
+
+    if (hasNext) {
+      close(pipeFds[1]);
+      previousReadFd = pipeFds[0];
+    }
+  }
+
+  if (previousReadFd != -1) {
+    close(previousReadFd);
+  }
+
+  for (const pid_t childPid : childPids) {
+    int status = 0;
+    if (waitpid(childPid, &status, 0) < 0) {
+      return Result::fail("waitpid failed");
+    }
   }
 
   return Result::ok("");
