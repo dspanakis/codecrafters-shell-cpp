@@ -253,6 +253,13 @@ Result executeHistoryCommand(const std::vector<std::string>& args) {
     return Result::ok("");
   }
 
+  if (args.size() == 2 && args[0] == "-a") {
+    if (!append_history_to_path(args[1])) {
+      return Result::fail("history: unable to append history file");
+    }
+    return Result::ok("");
+  }
+
   const std::vector<std::string>& history = get_shell_history();
   if (history.empty()) {
     return Result::ok("");

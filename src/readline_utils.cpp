@@ -95,6 +95,20 @@ bool write_history_to_path(const std::string& filePath) {
   return true;
 }
 
+bool append_history_to_path(const std::string& filePath) {
+  const std::string resolvedPath = expandUserPath(filePath);
+  std::ofstream output(resolvedPath, std::ios::app);
+  if (!output.is_open()) {
+    return false;
+  }
+
+  for (const auto& entry : shellHistory) {
+    output << entry << '\n';
+  }
+
+  return true;
+}
+
 void appendHistoryToFile(const std::string& line) {
   if (historyPath.empty()) {
     return;
