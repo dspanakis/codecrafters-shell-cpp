@@ -96,7 +96,7 @@ Result executePwdCommand() {
   return Result::ok(currentDirectory);
 }
 
-Result executeExecutableCommand(const ParsedCommand& command) {
+Result executeExternalInCurrentProcess(const ParsedCommand& command) {
   std::vector<std::string> arguments;
   arguments.push_back(command.name);
 
@@ -111,6 +111,11 @@ Result executeExecutableCommand(const ParsedCommand& command) {
   }
   argv.push_back(nullptr);
 
+  execvp(command.name.c_str(), argv.data());
+  return Result::fail(command.name + ": command not found");
+}
+
+Result executeExecutableCommand(const ParsedCommand& command) {
   const pid_t childPid = fork();
   if (childPid < 0) {
     return Result::fail("fork failed");
@@ -121,8 +126,8 @@ Result executeExecutableCommand(const ParsedCommand& command) {
       std::exit(1);
     }
 
-    execvp(command.name.c_str(), argv.data());
-    std::exit(1);
+    const Result result = executeExternalInCurrentProcess(command);
+    std::exit(result.success ? 0 : 1);
   }
 
   int status = 0;
@@ -216,46 +221,23 @@ Result executeEchoCommand(const std::vector<std::string>& args) {
   return Result::ok("");
 }
 
-Result executeCommandInChild(const ParsedCommand& command) {
-  if (!applyRedirections(command.redirections)) {
-    return Result::fail("redirection failed");
+Result resolveCommand(const ParsedCommand& command, ParsedCommand& resolvedCommand) {
+  if (command.type != CommandType::Unknown) {
+    resolvedCommand = command;
+    return Result::ok("");
   }
 
-  switch (command.type) {
-  case CommandType::Exit:
-    std::exit(0);
-  case CommandType::Echo:
-    return executeEchoCommand(command.parsedArgsVector);
-  case CommandType::Type:
-    return executeTypeCommand(command.args);
-  case CommandType::Pwd:
-    return executePwdCommand();
-  case CommandType::Cd:
-    return executeCdCommand(command.args);
-  case CommandType::Executable:
-  case CommandType::Unknown: {
-    std::vector<std::string> arguments;
-    arguments.push_back(command.name);
-    for (const auto& arg : command.parsedArgsVector) {
-      arguments.push_back(arg);
-    }
-
-    std::vector<char*> argv;
-    argv.reserve(arguments.size() + 1);
-    for (auto& argument : arguments) {
-      argv.push_back(const_cast<char*>(argument.c_str()));
-    }
-    argv.push_back(nullptr);
-
-    execvp(command.name.c_str(), argv.data());
+  const Result executablePath = findExecutableCommand(command.name);
+  if (!executablePath.success) {
     return Result::fail(command.name + ": command not found");
   }
-  }
 
+  resolvedCommand = command;
+  resolvedCommand.type = CommandType::Executable;
   return Result::ok("");
 }
 
-Result executeCommand(const ParsedCommand& command) {
+Result executeResolvedCommand(const ParsedCommand& command, bool runExecutableInCurrentProcess) {
   switch (command.type) {
   case CommandType::Exit:
     std::exit(0);
@@ -268,20 +250,38 @@ Result executeCommand(const ParsedCommand& command) {
   case CommandType::Cd:
     return executeBuiltinWithRedirection(command, executeCdCommand, command.args);
   case CommandType::Executable:
-    return executeExecutableCommand(command);
-  case CommandType::Unknown: {
-    const Result executablePath = findExecutableCommand(command.name);
-    if (executablePath.success) {
-      ParsedCommand executableCommand = command;
-      executableCommand.type = CommandType::Executable;
-      return executeExecutableCommand(executableCommand);
+    if (runExecutableInCurrentProcess) {
+      if (!applyRedirections(command.redirections)) {
+        return Result::fail("redirection failed");
+      }
+      return executeExternalInCurrentProcess(command);
     }
-
+    return executeExecutableCommand(command);
+  case CommandType::Unknown:
     return Result::fail(command.name + ": command not found");
-  }
   }
 
   return Result::ok("");
+}
+
+Result executeCommandInChild(const ParsedCommand& command) {
+  ParsedCommand resolvedCommand;
+  const Result resolutionResult = resolveCommand(command, resolvedCommand);
+  if (!resolutionResult.success) {
+    return resolutionResult;
+  }
+
+  return executeResolvedCommand(resolvedCommand, true);
+}
+
+Result executeCommand(const ParsedCommand& command) {
+  ParsedCommand resolvedCommand;
+  const Result resolutionResult = resolveCommand(command, resolvedCommand);
+  if (!resolutionResult.success) {
+    return resolutionResult;
+  }
+
+  return executeResolvedCommand(resolvedCommand, false);
 }
 
 Result executePipeline(const ParsedPipeline& pipeline) {
