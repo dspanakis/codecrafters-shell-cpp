@@ -10,6 +10,8 @@ int main() {
   std::cout << std::unitbuf;
   std::cerr << std::unitbuf;
 
+  initialize_history_file();
+
   while (true) {
     char* res = read_by_line();
 

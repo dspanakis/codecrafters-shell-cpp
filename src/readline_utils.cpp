@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <dirent.h>
+#include <fstream>
 #include <set>
 #include <string>
 #include <vector>
@@ -11,6 +12,87 @@
 #include <readline/readline.h>
 
 std::vector<std::string> shellHistory;
+std::string historyPath;
+std::string historyFileName = ".custom_shell_history";
+
+std::string expandUserPath(const std::string& path) {
+  if (path.empty() || path[0] != '~') {
+    return path;
+  }
+
+  const char* home = std::getenv("HOME");
+  if (home == nullptr || home[0] == '\0') {
+    return path;
+  }
+
+  if (path == "~") {
+    return std::string(home);
+  }
+
+  if (path.size() > 1 && path[1] == '/') {
+    return std::string(home) + path.substr(1);
+  }
+
+  return path;
+}
+
+std::string getDefaultHistoryPath() {
+  const char* home = std::getenv("HOME");
+  if (home != nullptr && home[0] != '\0') {
+    return std::string(home) + "/" + historyFileName;
+  }
+
+  return historyFileName;
+}
+
+void loadHistoryFromFile(const std::string& filePath) {
+  std::ifstream input(filePath);
+  if (!input.is_open()) {
+    return;
+  }
+
+  std::string line;
+  while (std::getline(input, line)) {
+    if (line.empty()) {
+      continue;
+    }
+
+    shellHistory.push_back(line);
+    add_history(line.c_str());
+  }
+}
+
+bool load_history_from_path(const std::string& filePath) {
+  std::ifstream input(expandUserPath(filePath));
+  if (!input.is_open()) {
+    return false;
+  }
+
+  std::string line;
+  while (std::getline(input, line)) {
+    if (line.empty()) {
+      continue;
+    }
+
+    shellHistory.push_back(line);
+    add_history(line.c_str());
+  }
+
+  return true;
+}
+
+void appendHistoryToFile(const std::string& line) {
+  if (historyPath.empty()) {
+    return;
+  }
+
+  std::ofstream output(historyPath, std::ios::app);
+  if (!output.is_open()) {
+    return;
+  }
+
+  output << line << '\n';
+}
 
 std::vector<std::string> getCommandCandidates() {
   std::set<std::string> uniqueCandidates = {"cd", "echo", "exit", "history", "pwd", "type"};
@@ -82,6 +164,12 @@ char* read_by_line() {
   if (!initialized) {
     using_history();
     initialized = true;
+
+    if (historyPath.empty()) {
+      historyPath = getDefaultHistoryPath();
+    }
+
+    loadHistoryFromFile(historyPath);
   }
 
   rl_attempted_completion_function = commandCompletion;
@@ -90,8 +178,18 @@ char* read_by_line() {
   if (input != nullptr && input[0] != '\0') {
     shellHistory.push_back(input);
     add_history(input);
+    appendHistoryToFile(input);
   }
   return input;
+}
+
+void initialize_history_file(const std::string& historyFilePath) {
+  if (historyFilePath.empty()) {
+    historyPath = getDefaultHistoryPath();
+    return;
+  }
+
+  historyPath = expandUserPath(historyFilePath);
 }
 
 const std::vector<std::string>& get_shell_history() {
